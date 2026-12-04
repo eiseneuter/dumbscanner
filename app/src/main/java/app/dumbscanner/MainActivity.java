@@ -57,7 +57,9 @@ import java.util.concurrent.Executors;
  * nach Download/DumbScanner. Fotografiert wird in KameraActivity, gerechnet in Werk.
  */
 public class MainActivity extends Activity {
-    private static final int ANFRAGE_SPEICHER = 2, ANFRAGE_KAMERA = 3;
+    private static final int ANFRAGE_SPEICHER = 2, ANFRAGE_KAMERA = 3, ANFRAGE_BEARBEITEN = 4;
+    static final float[] PDF_SKALA = {1 / 3f, 0.5f, 2 / 3f, 5 / 6f, 1f};   // Stufe 1..5: 100, 150, 200, 250, 300 dpi (bei A4)
+    static final int[] PDF_JPEG = {50, 65, 76, 85, 92};                    // JPEG-Güte der Farbseiten (Stufe 5: Datei unverändert)
     private static final int SCHWARZ = 0xFF111111, PINK = 0xFFFF2E93, GIFT = 0xFFC6FF00;
     // Farben, je nach hellem oder dunklem System-Thema (siehe farben())
     private int TINTE, PAPIER, KARTE, GRAU, RAND, ROT, HAUPT, HAUPT_TEXT;
@@ -65,6 +67,9 @@ public class MainActivity extends Activity {
     private File ordner;
     private final List<File> seiten = new ArrayList<>();   // die .jpg-Originale, sortiert
     private boolean filter = true;
+    private int pdfStufe = 4;                                    // 1 (kleine Datei) .. 5 (beste Qualität)
+    private TextView gueteKnopf;
+    private boolean zeigenVonKamera;
     private final ExecutorService lader = Executors.newFixedThreadPool(2);
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final LruCache<String, Bitmap> vorschau = new LruCache<String, Bitmap>(24 * 1024 * 1024) {
@@ -75,7 +80,7 @@ public class MainActivity extends Activity {
     private GridView gitter;
     private TextView zaehler, leer, wartetext;
     private View warten, pdfAlle, pdfEinzeln;
-    private TextView leeren, markAb, markWeg;
+    private TextView leeren, markAb, markWeg, sprache;
     private final HashSet<String> markiert = new HashSet<>();   // Seitennamen; nicht leer = Markiermodus
     private boolean markieren;
     private boolean wischen, wischZustand;                       // nach langem Druck: überfahrene Seiten bekommen diesen Zustand
@@ -84,11 +89,17 @@ public class MainActivity extends Activity {
     private Runnable vorschauNeu;                                // lädt die offene Seitenansicht nach
 
     @Override
+    protected void attachBaseContext(android.content.Context basis) {
+        super.attachBaseContext(Sprache.anwenden(basis));
+    }
+
+    @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         ordner = new File(getFilesDir(), "sitzung");
         ordner.mkdirs();
         filter = getPreferences(MODE_PRIVATE).getBoolean("filter", true);
+        pdfStufe = Math.max(1, Math.min(5, getPreferences(MODE_PRIVATE).getInt("pdfStufe", 4)));
         farben();
         setContentView(oberflaeche());
     }
@@ -119,11 +130,12 @@ public class MainActivity extends Activity {
         startActivityForResult(new Intent(this, KameraActivity.class).putExtra("ersetzt", ersetzt), ANFRAGE_KAMERA);
     }
 
-    /** Die Kamera meldet ein Selbstauslöser-Foto: dessen Vorschau öffnen, sobald die Werkbank fertig ist. */
+    /** Kamera (Selbstauslöser-Foto) oder Bearbeiten melden eine Seite: deren Vorschau öffnen, sobald die Werkbank fertig ist. */
     @Override
     protected void onActivityResult(int anfrage, int ergebnis, Intent daten) {
         super.onActivityResult(anfrage, ergebnis, daten);
-        if (anfrage != ANFRAGE_KAMERA || ergebnis != RESULT_OK || daten == null) return;
+        if ((anfrage != ANFRAGE_KAMERA && anfrage != ANFRAGE_BEARBEITEN) || ergebnis != RESULT_OK || daten == null) return;
+        zeigenVonKamera = anfrage == ANFRAGE_KAMERA;
         zeigen = daten.getStringExtra("name");
         if (zeigen != null) wartenAn(R.string.arbeite);
     }
@@ -193,6 +205,11 @@ public class MainActivity extends Activity {
         leeren.setOnClickListener(v -> leerenFragen());
         LinearLayout.LayoutParams luft = new LinearLayout.LayoutParams(-2, -2);
         luft.rightMargin = dp(8);
+        // Sprache: zeigt die aktuelle, Tippen wechselt Deutsch/Englisch
+        sprache = knopf(R.string.ok, Color.TRANSPARENT, GRAU, RAND);
+        sprache.setText(Sprache.jetzt(this).toUpperCase(Locale.ROOT));
+        sprache.setOnClickListener(v -> Sprache.wechseln(this));
+        kopf.addView(sprache, luft);
         kopf.addView(markAb, luft);
         kopf.addView(markWeg);
         kopf.addView(leeren);
@@ -285,6 +302,13 @@ public class MainActivity extends Activity {
         pdfs.addView(pdfAlle, links);
         pdfs.addView(pdfEinzeln, new LinearLayout.LayoutParams(0, -2, 1));
         fuss.addView(pdfs);
+        // PDF-Qualität in fünf Stufen; der Dialog zeigt einen nahen Ausschnitt in der gewählten Stufe
+        gueteKnopf = knopf(R.string.ok, KARTE, TINTE, RAND);
+        gueteKnopf.setText(getString(R.string.pdf_qualitaet, pdfStufe));
+        gueteKnopf.setOnClickListener(v -> qualitaetZeigen());
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, -2);
+        gp.topMargin = dp(12);
+        fuss.addView(gueteKnopf, gp);
         TextView scan = knopf(R.string.scannen, HAUPT, HAUPT_TEXT, 0);
         scan.setTextSize(20);
         scan.setPadding(dp(12), dp(18), dp(12), dp(18));
@@ -314,6 +338,67 @@ public class MainActivity extends Activity {
         return alles;
     }
 
+    /** PDF-Qualität wählen, mit nahem Ausschnitt der ersten Seite, der sofort zeigt, was die Stufe aus der Schrift macht. */
+    private void qualitaetZeigen() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(dp(20), dp(12), dp(20), dp(4));
+        Ausschnitt nah = new Ausschnitt(this);
+        TextView info = new TextView(this);
+        info.setTextColor(TINTE);
+        info.setTextSize(15);
+        info.setTypeface(Typeface.DEFAULT_BOLD);
+        info.setGravity(Gravity.CENTER);
+        info.setPadding(0, dp(10), 0, dp(6));
+        TextView hinweis = new TextView(this);
+        hinweis.setTextColor(GRAU);
+        hinweis.setTextSize(13);
+        hinweis.setGravity(Gravity.CENTER);
+        hinweis.setPadding(0, dp(8), 0, 0);
+        if (seiten.isEmpty()) {
+            hinweis.setText(R.string.qual_leer);
+        } else {
+            File jpg = seiten.get(0), png = bild(jpg, true);
+            boolean grau = filter && png.exists();
+            nah.setzen(grau ? png : jpg, !grau);
+            l.addView(nah, new LinearLayout.LayoutParams(-1, dp(250)));
+            hinweis.setText(R.string.qual_hinweis);
+        }
+        l.addView(info);
+        LinearLayout reihe = new LinearLayout(this);
+        TextView[] knoepfe = new TextView[5];
+        Runnable zeig = () -> {
+            for (int i = 0; i < 5; i++) {
+                boolean an = i + 1 == pdfStufe;
+                knoepfe[i].setBackground(form(an ? HAUPT : KARTE, 14, an ? 0 : RAND));
+                knoepfe[i].setTextColor(an ? HAUPT_TEXT : TINTE);
+            }
+            info.setText(getString(R.string.qual_info, pdfStufe, Math.round(300 * PDF_SKALA[pdfStufe - 1])));
+            gueteKnopf.setText(getString(R.string.pdf_qualitaet, pdfStufe));
+            nah.stufe(pdfStufe);
+        };
+        for (int i = 0; i < 5; i++) {
+            int stufe = i + 1;
+            TextView t = knopf(R.string.ok, KARTE, TINTE, RAND);
+            t.setText(String.valueOf(stufe));
+            t.setTextSize(17);
+            t.setOnClickListener(v -> {
+                pdfStufe = stufe;
+                getPreferences(MODE_PRIVATE).edit().putInt("pdfStufe", stufe).apply();
+                zeig.run();
+            });
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, -2, 1);
+            if (i < 4) sp.rightMargin = dp(8);
+            reihe.addView(t, sp);
+            knoepfe[i] = t;
+        }
+        l.addView(reihe);
+        l.addView(hinweis);
+        zeig.run();
+        new AlertDialog.Builder(this).setTitle(R.string.qual_titel).setView(l).setPositiveButton(R.string.ok, null)
+                .setOnDismissListener(x -> nah.schliessen()).show();
+    }
+
     private void wartenAn(int text) {
         wartetext.setText(text);
         warten.setVisibility(View.VISIBLE);
@@ -336,12 +421,13 @@ public class MainActivity extends Activity {
         markWeg.setVisibility(markieren ? View.VISIBLE : View.GONE);
         markWeg.setText(getString(R.string.loeschen_n, markiert.size()));
         leeren.setVisibility(markieren ? View.GONE : View.VISIBLE);
+        sprache.setVisibility(markieren ? View.GONE : View.VISIBLE);
         if (vorschauNeu != null) vorschauNeu.run();
         if (zeigen != null && !Werk.wartet(zeigen)) {
             String n = zeigen;
             zeigen = null;
             warten.setVisibility(View.GONE);
-            for (int i = 0; i < seiten.size(); i++) if (name(seiten.get(i)).equals(n)) seiteZeigen(i, true);
+            for (int i = 0; i < seiten.size(); i++) if (name(seiten.get(i)).equals(n)) seiteZeigen(i, zeigenVonKamera);
         }
         String panne = Werk.fehler;
         if (panne != null) {
@@ -484,27 +570,23 @@ public class MainActivity extends Activity {
         boolean roh = Werk.datei(ordner, name, "roh").exists();
         // Lädt die Seite (neu), sobald die Werkbank eine andere Fassung abgelegt hat
         long[] stand = {-1};
-        boolean[] gedreht = {false};
         vorschauNeu = () -> {
             File f = bild(jpg, filter);
             long t = f.lastModified();
-            if (t == stand[0] || (gedreht[0] && Werk.wartet(name))) return;
-            boolean erstes = stand[0] < 0;
+            if (t == stand[0]) return;
             stand[0] = t;
             lader.execute(() -> {
                 Bitmap b = laden(f, 2000);
-                // Nach dem Drehen zeigt die Ansicht schon das Richtige: Vergrößerung nicht zurücksetzen
                 ui.post(() -> {
-                    if (b != null && d.isShowing() && (erstes || !gedreht[0] || zb.bild() == null)) zb.setzen(b);
-                    gedreht[0] = false;
+                    if (b != null && d.isShowing()) zb.setzen(b);
                 });
             });
         };
         vorschauNeu.run();
         d.setOnDismissListener(x -> vorschauNeu = null);
         TextView weg = knopf(R.string.loeschen, KARTE, ROT, ROT);
-        TextView ecken = knopf(R.string.ecken, KARTE, TINTE, TINTE);
-        TextView drehen = knopf(R.string.drehen, KARTE, TINTE, TINTE);
+        TextView bearbeiten = knopf(R.string.bearbeiten, KARTE, TINTE, TINTE);
+        TextView nochmal = knopf(R.string.nochmal, KARTE, TINTE, TINTE);
         TextView pdf = knopf(R.string.als_pdf, KARTE, TINTE, TINTE);
         TextView zu = knopf(R.string.schliessen, HAUPT, HAUPT_TEXT, 0);
         weg.setOnClickListener(v -> {
@@ -512,53 +594,31 @@ public class MainActivity extends Activity {
             d.dismiss();
             neuLesen();
         });
-        ecken.setOnClickListener(v -> {
+        // Bearbeiten (Ecken, Drehen, S/W-Stärke): danach geht diese Vorschau mit der neuen Fassung wieder auf
+        bearbeiten.setOnClickListener(v -> {
             d.dismiss();
-            startActivity(new Intent(this, EckenActivity.class).putExtra("name", name));
+            startActivityForResult(new Intent(this, EckenActivity.class).putExtra("name", name), ANFRAGE_BEARBEITEN);
         });
-        drehen.setOnClickListener(v -> {
-            // Immer 90° nach links. Die Ansicht dreht sofort, die Werkbank rechnet die Dateien nach.
-            try {
-                Werk.Eck e = Werk.lesen(ordner, name);
-                e.dreh = (e.dreh + 3) & 3;
-                Werk.schreiben(ordner, name, e);
-                gedreht[0] = true;
-                Werk.einreihen(ordner, name);
-                Bitmap alt = zb.bild();
-                if (alt != null) {
-                    Matrix m = new Matrix();
-                    m.postRotate(-90);
-                    zb.setzen(Bitmap.createBitmap(alt, 0, 0, alt.getWidth(), alt.getHeight(), m, true));
-                }
-            } catch (Throwable e) {
-                meldung(getString(R.string.fehler, e));
-            }
-            neuLesen();
+        bearbeiten.setEnabled(roh);
+        bearbeiten.setAlpha(roh ? 1f : 0.35f);
+        // Nochmal: die alte Seite bleibt, bis wirklich ein neues Foto gemacht ist
+        nochmal.setOnClickListener(v -> {
+            d.dismiss();
+            kamera(name);
         });
         pdf.setOnClickListener(v -> {
             d.dismiss();
             exportieren(Collections.singletonList(jpg), true);
         });
         zu.setOnClickListener(v -> d.dismiss());
-        // Nochmal: die alte Seite bleibt, bis wirklich ein neues Foto gemacht ist
-        TextView nochmal = knopf(R.string.nochmal, KARTE, TINTE, TINTE);
-        nochmal.setOnClickListener(v -> {
-            d.dismiss();
-            kamera(name);
-        });
-        for (TextView t : new TextView[]{ecken, drehen}) {
-            t.setEnabled(roh);
-            t.setAlpha(roh ? 1f : 0.35f);
-        }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
         lp.rightMargin = dp(10);
         LinearLayout oben = new LinearLayout(this), unten = new LinearLayout(this);
         oben.setPadding(dp(16), dp(8), dp(16), 0);
         unten.setPadding(dp(16), dp(10), dp(16), dp(16));
         oben.addView(weg, lp);
-        oben.addView(ecken, lp);
-        oben.addView(drehen, new LinearLayout.LayoutParams(0, -2, 1));
-        unten.addView(nochmal, lp);
+        oben.addView(bearbeiten, lp);
+        oben.addView(nochmal, new LinearLayout.LayoutParams(0, -2, 1));
         unten.addView(pdf, lp);
         unten.addView(zu, new LinearLayout.LayoutParams(0, -2, 1));
         l.addView(oben);
@@ -597,8 +657,52 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, ANFRAGE_SPEICHER);
             return;   // danach einfach noch einmal drücken
         }
+        // Dateiname erfragen (ohne „.pdf“), vorbelegt mit Datum und Uhrzeit; rechts im Feld ein Kreuz zum Leeren
+        String vorschlag = "Scan_" + new SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.ROOT).format(new Date());
+        android.widget.EditText feld = new android.widget.EditText(this);
+        feld.setSingleLine(true);
+        feld.setText(vorschlag);
+        feld.setSelection(vorschlag.length());
+        feld.setTextColor(TINTE);
+        feld.setTextSize(17);
+        feld.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        feld.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        feld.setPadding(dp(4), dp(10), dp(44), dp(10));
+        TextView kreuz = new TextView(this);
+        kreuz.setText("\u2715");
+        kreuz.setTextColor(GRAU);
+        kreuz.setTextSize(18);
+        kreuz.setGravity(Gravity.CENTER);
+        kreuz.setContentDescription(getString(R.string.loeschen));
+        kreuz.setOnClickListener(v -> {
+            feld.setText("");
+            feld.requestFocus();
+        });
+        FrameLayout rahmen = new FrameLayout(this);
+        rahmen.setPadding(dp(20), dp(8), dp(20), 0);
+        rahmen.addView(feld, new FrameLayout.LayoutParams(-1, -2));
+        rahmen.addView(kreuz, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END | Gravity.CENTER_VERTICAL));
+        AlertDialog d = new AlertDialog.Builder(this).setTitle(R.string.pdf_name).setView(rahmen)
+                .setNegativeButton(R.string.abbrechen, null)
+                .setPositiveButton(R.string.speichern, (x, w) -> {
+                    // Zeichen, die in Dateinamen nicht gehen, fallen weg; ein mitgetipptes „.pdf“ auch
+                    String n = feld.getText().toString().replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "").trim();
+                    if (n.toLowerCase(Locale.ROOT).endsWith(".pdf")) n = n.substring(0, n.length() - 4).trim();
+                    while (n.startsWith(".")) n = n.substring(1);
+                    exportieren(gewaehlt, einzeln, n.isEmpty() ? vorschlag : n);
+                }).create();
+        feld.setOnEditorActionListener((v, aktion, e) -> {
+            d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            return true;
+        });
+        if (d.getWindow() != null) d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        d.show();
+        feld.requestFocus();
+    }
+
+    private void exportieren(List<File> gewaehlt, boolean einzeln, String stamm) {
         boolean gefiltert = filter;
-        String stamm = "Scan_" + new SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.ROOT).format(new Date());
+        int stufe = pdfStufe;
         wartenAn(R.string.exportiere);
         // Auf der Werkbank einreihen: so sind alle vorher fotografierten Seiten sicher fertig
         Werk.arbeiter.execute(() -> {
@@ -621,11 +725,11 @@ public class MainActivity extends Activity {
                     for (File f : auswahl) {
                         String n = gesamt == 1 ? stamm + ".pdf"
                                 : stamm + "_S" + ((gewaehlt == null ? auswahl : seiten).indexOf(f) + 1) + ".pdf";
-                        fertig.add(pdfSchreiben(n, Collections.singletonList(f), gefiltert));
+                        fertig.add(pdfSchreiben(n, Collections.singletonList(f), gefiltert, stufe));
                         namen.append(n).append('\n');
                     }
                 } else {
-                    fertig.add(pdfSchreiben(stamm + ".pdf", auswahl, gefiltert));
+                    fertig.add(pdfSchreiben(stamm + ".pdf", auswahl, gefiltert, stufe));
                     namen.append(stamm).append(".pdf\n");
                 }
             } catch (Throwable e) {
@@ -641,7 +745,8 @@ public class MainActivity extends Activity {
     }
 
     /** Schreibt ein PDF nach Download/DumbScanner und gibt seine content-Adresse zurück. */
-    private Uri pdfSchreiben(String name, List<File> blaetter, boolean gefiltert) throws Exception {
+    private Uri pdfSchreiben(String name, List<File> blaetter, boolean gefiltert, int stufe) throws Exception {
+        float skala = PDF_SKALA[stufe - 1];
         Uri uri;
         File datei = null;
         OutputStream roh;
@@ -666,7 +771,10 @@ public class MainActivity extends Activity {
             for (File jpg : blaetter) {
                 File png = bild(jpg, true);
                 if (gefiltert && png.exists()) {
+                    // S/W-Seite: verlustfrei, in niedrigeren Stufen verkleinert
                     Bitmap b = BitmapFactory.decodeFile(png.getPath());
+                    double dpi = Entzerren.dpi(b.getWidth(), b.getHeight()) * skala;
+                    b = kleiner(b, skala);
                     int w = b.getWidth(), h = b.getHeight();
                     int[] px = new int[w * h];
                     b.getPixels(px, 0, w, 0, 0, w, h);
@@ -674,12 +782,22 @@ public class MainActivity extends Activity {
                     byte[] grau = new byte[w * h];
                     for (int i = 0; i < grau.length; i++) grau[i] = (byte) px[i];
                     px = null;
-                    pdf.grauSeite(grau, w, h, Entzerren.dpi(w, h));
-                } else {
+                    pdf.grauSeite(grau, w, h, dpi);
+                } else if (stufe == 5) {
+                    // Farbseite in bester Qualität: die abgelegte Datei unverändert
                     BitmapFactory.Options o = new BitmapFactory.Options();
                     o.inJustDecodeBounds = true;
                     BitmapFactory.decodeFile(jpg.getPath(), o);
                     pdf.jpegSeite(Files.readAllBytes(jpg.toPath()), o.outWidth, o.outHeight, Entzerren.dpi(o.outWidth, o.outHeight), false);
+                } else {
+                    // Farbseite verkleinert und stärker komprimiert
+                    Bitmap b = BitmapFactory.decodeFile(jpg.getPath());
+                    double dpi = Entzerren.dpi(b.getWidth(), b.getHeight()) * skala;
+                    b = kleiner(b, skala);
+                    java.io.ByteArrayOutputStream puffer = new java.io.ByteArrayOutputStream();
+                    b.compress(Bitmap.CompressFormat.JPEG, PDF_JPEG[stufe - 1], puffer);
+                    pdf.jpegSeite(puffer.toByteArray(), b.getWidth(), b.getHeight(), dpi, false);
+                    b.recycle();
                 }
             }
             pdf.fertig();
@@ -707,6 +825,13 @@ public class MainActivity extends Activity {
     }
 
     /** Nach dem Export: Öffnen, Teilen, Sitzung leeren. Öffnen und Teilen lassen den Dialog stehen, damit man danach noch leeren kann. */
+    private static Bitmap kleiner(Bitmap b, float skala) {
+        if (skala >= 0.999f) return b;
+        Bitmap k = Bitmap.createScaledBitmap(b, Math.max(1, Math.round(b.getWidth() * skala)), Math.max(1, Math.round(b.getHeight() * skala)), true);
+        if (k != b) b.recycle();
+        return k;
+    }
+
     private void fertigZeigen(ArrayList<Uri> pdfs, String namen) {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);

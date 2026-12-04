@@ -27,7 +27,7 @@ public final class PdfWriter {
     }
 
     /** Graubild, 1 Byte je Pixel. */
-    public void grauSeite(byte[] grau, int w, int h, int dpi) throws IOException {
+    public void grauSeite(byte[] grau, int w, int h, double dpi) throws IOException {
         // PNG-Vorhersage "Up": jede Zeile als Differenz zur Zeile darüber, packt deutlich besser
         ByteArrayOutputStream puffer = new ByteArrayOutputStream(grau.length / 8 + 1024);
         Deflater d = new Deflater(7);
@@ -48,12 +48,12 @@ public final class PdfWriter {
     }
 
     /** Fertig kodiertes JPEG (Farbe oder Grau). */
-    public void jpegSeite(byte[] jpeg, int w, int h, int dpi, boolean grau) throws IOException {
+    public void jpegSeite(byte[] jpeg, int w, int h, double dpi, boolean grau) throws IOException {
         seite(jpeg, w, h, dpi, "/ColorSpace " + (grau ? "/DeviceGray" : "/DeviceRGB") + " /BitsPerComponent 8 /Filter /DCTDecode");
     }
 
-    private void seite(byte[] daten, int w, int h, int dpi, String art) throws IOException {
-        float pw = w * 72f / dpi, ph = h * 72f / dpi;
+    private void seite(byte[] daten, int w, int h, double dpi, String art) throws IOException {
+        float pw = (float) (w * 72 / dpi), ph = (float) (h * 72 / dpi);
         int bild = neu();
         s("<< /Type /XObject /Subtype /Image /Width " + w + " /Height " + h + " " + art + " /Length " + daten.length + " >>\nstream\n");
         aus.write(daten);

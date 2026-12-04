@@ -42,4 +42,16 @@
     <string name="erfasst">Got it ✓ – next sheet, please.</string>
     <string name="naechstes">Next sheet</string>
     <string name="nochmal">Retake</string>
+    <string name="bearbeiten">Edit</string>
+    <string name="tab_ecken">Corners</string>
+    <string name="tab_ergebnis">Result</string>
+    <string name="sw_regler">B/W</string>
+    <string name="pdf_qualitaet">PDF quality: %d</string>
+    <string name="qual_titel">PDF quality</string>
+    <string name="qual_hinweis">1 = smallest file, 5 = best quality. Drag the close-up to check another spot.</string>
+    <string name="qual_info">Level %1$d · %2$d dpi</string>
+    <string name="qual_leer">Scan a page first to see a close-up here.</string>
+    <string name="sw_reset">Reset</string>
+    <string name="pdf_name">File name</string>
+    <string name="speichern">Save</string>
 </resources>

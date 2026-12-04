@@ -1,6 +1,7 @@
 package app.dumbscanner;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
@@ -94,6 +95,11 @@ public class KameraActivity extends ComponentActivity implements SensorEventList
     private boolean scharf = true, gezeigtScharf = true;
     private long ausgeloestUm;
     private int[] szeneBlatt, szeneBild;   // Fingerabdruck des fotografierten Blatts und des ganzen Sucherbilds
+
+    @Override
+    protected void attachBaseContext(Context basis) {
+        super.attachBaseContext(Sprache.anwenden(basis));
+    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -243,9 +249,20 @@ public class KameraActivity extends ComponentActivity implements SensorEventList
         ablageBild.setBackground(rand);
         ablageBild.setVisibility(View.INVISIBLE);
         ablageBild.setOnClickListener(v -> finish());
-        FrameLayout.LayoutParams links = new FrameLayout.LayoutParams(dp(54), dp(72), Gravity.CENTER_VERTICAL | Gravity.START);
-        links.leftMargin = dp(24);
-        unten.addView(ablageBild, links);
+        // liegt unten links im Sucherbild
+        FrameLayout.LayoutParams ecke = new FrameLayout.LayoutParams(dp(54), dp(72), Gravity.BOTTOM | Gravity.START);
+        ecke.setMargins(dp(12), 0, 0, dp(12));
+        bild.addView(ablageBild, ecke);
+        // Abbrechen: zurück zur Übersicht, ohne (weiteres) Foto
+        TextView abbrechen = pille(R.string.abbrechen);
+        faerben(abbrechen, false);
+        abbrechen.setOnClickListener(v -> {
+            setResult(RESULT_CANCELED);
+            finish();
+        });
+        FrameLayout.LayoutParams links = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL | Gravity.START);
+        links.leftMargin = dp(16);
+        unten.addView(abbrechen, links);
         fertig = pille(R.string.fertig);
         faerben(fertig, true);
         fertig.setOnClickListener(v -> finish());
@@ -612,7 +629,7 @@ public class KameraActivity extends ComponentActivity implements SensorEventList
                 String f = fehler;
                 runOnUiThread(() -> {
                     beschaeftigt = false;
-                    if (f != null) Toast.makeText(KameraActivity.this, getString(R.string.fehler_kamera, f), Toast.LENGTH_LONG).show();
+                    if (f != null) fehlerZeigen(f);
                     else gezaehlt++;
                     anzeigen();
                     if (f == null && (selbst || ersetzt != null)) {
@@ -627,9 +644,18 @@ public class KameraActivity extends ComponentActivity implements SensorEventList
             public void onError(@NonNull ImageCaptureException e) {
                 runOnUiThread(() -> {
                     beschaeftigt = false;
-                    Toast.makeText(KameraActivity.this, getString(R.string.fehler_kamera, e.getMessage()), Toast.LENGTH_LONG).show();
+                    fehlerZeigen(e.getMessage());
                 });
             }
         });
+    }
+
+    /**
+     * Fehler beim Fotografieren: als Dialog, der stehen bleibt, bis man ihn gelesen hat. Wird die Kamera gerade
+     * verlassen (Abbrechen, Fertig), ist ein abgebrochenes Foto kein Fehler und wird nicht gemeldet.
+     */
+    private void fehlerZeigen(String text) {
+        if (isFinishing() || isDestroyed() || !hasWindowFocus()) return;
+        new android.app.AlertDialog.Builder(this).setMessage(getString(R.string.fehler_kamera, text)).setPositiveButton(R.string.ok, null).show();
     }
 }

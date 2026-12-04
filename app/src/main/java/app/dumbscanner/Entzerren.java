@@ -74,6 +74,11 @@ public final class Entzerren {
      * Standardformate bekommen feste Pixelmaße. q = Ecken als Anteile 0..1; brennweite in Pixeln des Fotos (0 = unbekannt); aus = {Breite, Höhe}.
      */
     public static int[] zuschneiden(int[] px, int w, int h, float[] q, double brennweite, int[] aus) {
+        return zuschneiden(px, w, h, q, brennweite, aus, LANG);
+    }
+
+    /** Wie oben, aber mit höchstens lang Pixeln an der langen Kante (für schnelle Vorschauen). */
+    public static int[] zuschneiden(int[] px, int w, int h, float[] q, double brennweite, int[] aus, int lang0) {
         double[] p = new double[8];
         for (int i = 0; i < 8; i += 2) { p[i] = q[i] * (w - 1); p[i + 1] = q[i + 1] * (h - 1); }
         double v = verhaeltnis(p, w, h, brennweite);
@@ -102,14 +107,15 @@ public final class Entzerren {
         double[] f = format(k0, Math.min(k0, Math.min(k1, k2)), Math.max(k0, Math.max(k1, k2)), r[4] > 0);
         int bw, bh;
         if (f != null) {
-            bw = (int) (v < 1 ? f[2] : f[3]);
-            bh = (int) (v < 1 ? f[3] : f[2]);
+            double klein = Math.min(1.0, lang0 / f[3]);
+            bw = (int) Math.round((v < 1 ? f[2] : f[3]) * klein);
+            bh = (int) Math.round((v < 1 ? f[3] : f[2]) * klein);
         } else {
             double oben = Math.hypot(p[2] - p[0], p[3] - p[1]), unten = Math.hypot(p[4] - p[6], p[5] - p[7]);
             double links = Math.hypot(p[6] - p[0], p[7] - p[1]), rechts = Math.hypot(p[4] - p[2], p[5] - p[3]);
             double ow = Math.max(Math.max(oben, unten), Math.max(links, rechts) * v), oh = ow / v;
             double lang = Math.max(ow, oh);
-            if (lang > LANG) { ow *= LANG / lang; oh *= LANG / lang; }
+            if (lang > lang0) { ow *= lang0 / lang; oh *= lang0 / lang; }
             bw = Math.max(8, (int) Math.round(ow));
             bh = Math.max(8, (int) Math.round(oh));
         }

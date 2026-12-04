@@ -40,4 +40,16 @@
     <string name="erfasst">Erfasst ✓ – nächstes Blatt hinlegen.</string>
     <string name="naechstes">Nächstes Blatt</string>
     <string name="nochmal">Nochmal</string>
+    <string name="bearbeiten">Bearbeiten</string>
+    <string name="tab_ecken">Ecken</string>
+    <string name="tab_ergebnis">Ergebnis</string>
+    <string name="sw_regler">S/W</string>
+    <string name="pdf_qualitaet">PDF-Qualität: %d</string>
+    <string name="qual_titel">PDF-Qualität</string>
+    <string name="qual_hinweis">1 = kleinste Datei, 5 = beste Qualität. Den Ausschnitt mit dem Finger auf eine andere Stelle schieben.</string>
+    <string name="qual_info">Stufe %1$d · %2$d dpi</string>
+    <string name="qual_leer">Erst eine Seite scannen, dann gibt es hier einen Ausschnitt.</string>
+    <string name="sw_reset">Reset</string>
+    <string name="pdf_name">Dateiname</string>
+    <string name="speichern">Speichern</string>
 </resources>

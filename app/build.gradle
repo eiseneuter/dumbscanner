@@ -10,8 +10,8 @@ android {
         applicationId = 'app.dumbscanner'
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = '0.9'
+        versionCode = 14
+        versionName = '1.4'
     }
 
     buildTypes {

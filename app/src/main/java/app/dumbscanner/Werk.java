@@ -21,7 +21,7 @@ import java.util.concurrent.Executors;
 
 /**
  * Die Werkbank: macht im Hintergrund aus einem Kamerafoto eine fertige Seite.
- * Je Seite liegen in der Sitzung: name.roh (Kamerafoto), name.eck (Drehung, Brennweite, Ecken),
+ * Je Seite liegen in der Sitzung: name.roh (Kamerafoto), name.eck (Drehung, Brennweite, S/W-Stärke, Ecken),
  * name.jpg (zugeschnitten, Farbe) und name.png (zugeschnitten, S/W-Filter).
  */
 final class Werk {
@@ -42,6 +42,7 @@ final class Werk {
         int rot;       // Grad, um die das Kamerafoto zu drehen ist, damit es aufrecht steht
         int dreh;      // Vierteldrehungen, die der Nutzer der fertigen Seite verpasst hat
         float f35;     // Brennweite als Kleinbild-Äquivalent, 0 = unbekannt
+        float sw = 0.5f; // Stärke des S/W-Filters, 0..1
         float[] q;     // Ecken als Anteile des aufrechten Fotos, null = noch nicht gesucht
     }
 
@@ -56,9 +57,12 @@ final class Werk {
             e.rot = Integer.parseInt(t[0]);
             e.dreh = Integer.parseInt(t[1]);
             e.f35 = Float.parseFloat(t[2]);
-            if (t.length >= 11) {
+            // Feld 4 (S/W-Stärke) kam später dazu: alte Dateien haben 3 oder 11 Felder, neue 4 oder 12
+            int ab = 3;
+            if (t.length == 4 || t.length == 12) e.sw = Float.parseFloat(t[ab++]);
+            if (t.length >= ab + 8) {
                 e.q = new float[8];
-                for (int i = 0; i < 8; i++) e.q[i] = Float.parseFloat(t[3 + i]);
+                for (int i = 0; i < 8; i++) e.q[i] = Float.parseFloat(t[ab + i]);
             }
         } catch (Exception egal) {
             // fehlende oder kaputte Datei: Vorgaben
@@ -67,7 +71,7 @@ final class Werk {
     }
 
     static void schreiben(File ordner, String name, Eck e) throws Exception {
-        StringBuilder s = new StringBuilder(e.rot + " " + e.dreh + " " + e.f35);
+        StringBuilder s = new StringBuilder(e.rot + " " + e.dreh + " " + e.f35 + " " + e.sw);
         if (e.q != null) for (float v : e.q) s.append(' ').append(String.format(Locale.ROOT, "%.5f", v));
         Files.write(datei(ordner, name, "eck").toPath(), s.toString().getBytes(StandardCharsets.UTF_8));
     }
@@ -178,7 +182,7 @@ final class Werk {
             farbe.compress(Bitmap.CompressFormat.JPEG, 90, o);
         }
         farbe.recycle();
-        Filter.anwenden(z, zw, zh);
+        Filter.anwenden(z, zw, zh, e.sw);
         Bitmap sw = Bitmap.createBitmap(z, zw, zh, Bitmap.Config.ARGB_8888);
         z = null;
         try (OutputStream o = new FileOutputStream(png)) {

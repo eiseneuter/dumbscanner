@@ -10,8 +10,22 @@ import java.util.Arrays;
 public final class Filter {
     private Filter() {}
 
-    /** Wandelt ARGB-Pixel an Ort und Stelle in das gefilterte Graubild um. */
+    /** Wandelt ARGB-Pixel an Ort und Stelle in das gefilterte Graubild um, mit mittlerer Stärke. */
     public static void anwenden(int[] px, int w, int h) {
+        anwenden(px, w, h, 0.5f);
+    }
+
+    /**
+     * Wie oben, mit einstellbarer Stärke 0..1 – ein Regler für alles:
+     * 0 = sanft (fast nur gleichmäßig ausgeleuchtetes Graubild), 0,5 = normal, 1 = hart (kräftiges Schwarz, viel Weiß,
+     * stark nachgeschärft). Mit der Stärke wandern Weißpunkt, Schwarzpunkt, Steilheit der Tonkurve und Schärfung zugleich.
+     */
+    public static void anwenden(int[] px, int w, int h, float staerke) {
+        float s0 = Math.max(0f, Math.min(1f, staerke));
+        int schaerfe = Math.round(512 * s0);                    // 256 = einfach nachschärfen
+        float weiss = 0.98f - 0.16f * s0;                       // ab hier reinweiß (normal 0,90)
+        float schwarzFaktor = 0.3f + 1.4f * s0;                 // Schwarzpunkt relativ zur Tinte (normal 1)
+        double gamma = 0.75 * Math.pow(2.35, s0);               // normal 1,15
         int n = w * h;
         byte[] grau = new byte[n];
         for (int i = 0; i < n; i++) {
@@ -72,7 +86,7 @@ public final class Filter {
                 v = (v * (256 - a) + m * a) >> 8;
             } else {
                 // an Schrift leicht nachschärfen, damit unscharfe Fotos keine fetten Buchstaben geben
-                v += v - m;
+                v += ((v - m) * schaerfe) >> 8;
                 v = v < 0 ? 0 : v > 1023 ? 1023 : v;
             }
             norm[i] = (short) v;
@@ -86,15 +100,15 @@ public final class Filter {
         int sp = 0;
         long s = 0;
         while (sp < tinteBis && (s += nh[sp]) < tinte / 4) sp++;
-        float lo = Math.max(0.10f, Math.min(0.50f, sp / 1023f));
-        final float hi = 0.90f;     // ab 90 % Papierhelligkeit: reinweiß
+        float lo = Math.max(0.03f, Math.min(0.60f, Math.max(0.10f, Math.min(0.50f, sp / 1023f)) * schwarzFaktor));
+        final float hi = weiss;
 
         // 4. Tonkurve: weich, aber mit klarem Schwarz und Weiß
         int[] kurve = new int[1024];
         for (int v = 0; v < 1024; v++) {
             float t = (v / 1023f - lo) / (hi - lo);
             t = t < 0 ? 0 : t > 1 ? 1 : t;
-            int a = Math.round(255f * (float) Math.pow(t, 1.15));
+            int a = Math.round(255f * (float) Math.pow(t, gamma));
             kurve[v] = 0xFF000000 | a << 16 | a << 8 | a;
         }
         for (int i = 0; i < n; i++) px[i] = kurve[norm[i]];
