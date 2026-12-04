@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="432" height="432">
+  <!-- Dumb Scanner: ein Dokument mit Eselsohr und Textzeilen, das dämlich guckt -->
+  <g stroke="#111" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Blatt mit Eselsohr -->
+    <path d="M35 24 h27 l12 12 v45 q0 3-3 3 h-36 q-3 0-3-3 v-54 q0-3 3-3 z" fill="#fff"/>
+    <path d="M62 24 v9 q0 3 3 3 h9 z" fill="#C6FF00"/>
+    <!-- Textzeilen -->
+    <path d="M38.500 31 h17 M38.500 36.500 h13" fill="none" stroke-width="2.200"/>
+    <!-- Zunge -->
+    <path d="M52 68 q0 12 6.500 12 q6.500 0 6.500-12 z" fill="#FF4D6D"/>
+    <path d="M58.500 69 v6" fill="none" stroke-width="1.600"/>
+    <!-- Mund -->
+    <path d="M41 64 q5 6 13 4 q9 2 15-6" fill="none"/>
+    <!-- Glubschaugen -->
+    <circle cx="45" cy="52" r="8.500" fill="#fff"/>
+    <circle cx="64" cy="49" r="6" fill="#fff"/>
+  </g>
+  <circle cx="48.500" cy="54.500" r="3.200" fill="#111"/>
+  <circle cx="61.500" cy="47" r="2.300" fill="#111"/>
+  <!-- Sabber -->
+  <path d="M43 69 q-2 4 0 5 q2-1 0-5z" fill="#7FD6FF" stroke="#111" stroke-width="1"/>
+</svg>

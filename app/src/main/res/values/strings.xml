@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dumb Scanner</string>
+    <string name="leer">Nothing scanned yet.\nHit the fat button.</string>
+    <string name="scannen">SCAN</string>
+    <string name="filter">B/W filter</string>
+    <string name="pdf_alle">PDF combined</string>
+    <string name="pdf_einzeln">PDF separate</string>
+    <string name="seiten">Pages: %d</string>
+    <string name="leeren">Clear</string>
+    <string name="leeren_frage">Throw away all %d pages of this session?</string>
+    <string name="loeschen">Delete</string>
+    <string name="schliessen">Close</string>
+    <string name="als_pdf">As PDF</string>
+    <string name="arbeite">Thinking hard…</string>
+    <string name="exportiere">Writing PDF…</string>
+    <string name="gespeichert">Saved</string>
+    <string name="gespeichert_text">In Download/DumbScanner:\n\n%s</string>
+    <string name="oeffnen">Open</string>
+    <string name="teilen">Share</string>
+    <string name="ok">OK</string>
+    <string name="abbrechen">Cancel</string>
+    <string name="fehler">Error: %s</string>
+    <string name="kein_betrachter">No app found that opens PDFs.</string>
+    <string name="ecken">Corners</string>
+    <string name="drehen">Rotate</string>
+    <string name="in_arbeit">Pages: %1$d · %2$d cooking</string>
+    <string name="auto_an">Auto shutter: on</string>
+    <string name="auto_aus">Auto shutter: off</string>
+    <string name="licht">Light</string>
+    <string name="fertig">Done (%d)</string>
+    <string name="hinweis_auto">Hold the sheet in view and keep still – it fires by itself.</string>
+    <string name="hinweis_hand">Press the shutter.</string>
+    <string name="keine_kamera">No camera permission, no scanning.</string>
+    <string name="fehler_kamera">Camera error: %s</string>
+    <string name="ganzes_bild">Whole picture</string>
+    <string name="uebernehmen">Apply</string>
+    <string name="ecken_hinweis">Drag the corners onto the sheet.</string>
+    <string name="sitzung_leeren">Clear session</string>
+    <string name="markiert">Marked: %d</string>
+    <string name="loeschen_n">Delete (%d)</string>
+    <string name="erfasst">Got it ✓ – next sheet, please.</string>
+    <string name="naechstes">Next sheet</string>
+    <string name="nochmal">Retake</string>
+</resources>

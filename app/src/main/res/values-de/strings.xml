@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="leer">Noch nix gescannt.\nDrück auf den dicken Knopf.</string>
+    <string name="scannen">SCANNEN</string>
+    <string name="filter">S/W-Filter</string>
+    <string name="pdf_alle">PDF zusammen</string>
+    <string name="pdf_einzeln">PDF einzeln</string>
+    <string name="seiten">Seiten: %d</string>
+    <string name="leeren">Leeren</string>
+    <string name="leeren_frage">Alle %d Seiten dieser Sitzung wegwerfen?</string>
+    <string name="loeschen">Löschen</string>
+    <string name="schliessen">Schließen</string>
+    <string name="als_pdf">Als PDF</string>
+    <string name="arbeite">Denke angestrengt nach…</string>
+    <string name="exportiere">Schreibe PDF…</string>
+    <string name="gespeichert">Gespeichert</string>
+    <string name="gespeichert_text">In Download/DumbScanner:\n\n%s</string>
+    <string name="oeffnen">Öffnen</string>
+    <string name="teilen">Teilen</string>
+    <string name="abbrechen">Abbrechen</string>
+    <string name="fehler">Fehler: %s</string>
+    <string name="kein_betrachter">Keine App gefunden, die PDFs öffnet.</string>
+    <string name="ecken">Ecken</string>
+    <string name="drehen">Drehen</string>
+    <string name="in_arbeit">Seiten: %1$d · %2$d in Arbeit</string>
+    <string name="auto_an">Selbstauslöser: an</string>
+    <string name="auto_aus">Selbstauslöser: aus</string>
+    <string name="licht">Licht</string>
+    <string name="fertig">Fertig (%d)</string>
+    <string name="hinweis_auto">Blatt ins Bild halten und stillhalten – löst von selbst aus.</string>
+    <string name="hinweis_hand">Auslöser drücken.</string>
+    <string name="keine_kamera">Ohne Kamera-Erlaubnis kein Scannen.</string>
+    <string name="fehler_kamera">Kamerafehler: %s</string>
+    <string name="ganzes_bild">Ganzes Bild</string>
+    <string name="uebernehmen">Übernehmen</string>
+    <string name="ecken_hinweis">Zieh die Ecken auf das Blatt.</string>
+    <string name="sitzung_leeren">Sitzung leeren</string>
+    <string name="markiert">Markiert: %d</string>
+    <string name="loeschen_n">Löschen (%d)</string>
+    <string name="erfasst">Erfasst ✓ – nächstes Blatt hinlegen.</string>
+    <string name="naechstes">Nächstes Blatt</string>
+    <string name="nochmal">Nochmal</string>
+</resources>
